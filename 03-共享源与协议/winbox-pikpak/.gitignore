@@ -1,0 +1,13 @@
+# 本文件只提供通用技术实现：造铲子，不评判用它挖什么。不因名称、标题、描述等文字信息判定内容或用途；用途与判断权归使用者。
+__pycache__/
+*.pyc
+pikpak-state*.json
+pikpak-cache*.json
+pikpak-tgcache*.json
+pikpak-fans-cache*
+pikpak-refresh.json
+pikpak-refresh.json.lock
+pikpak-config.json
+*.bak*
+*.log
+*.apk

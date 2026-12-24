@@ -1,0 +1,12 @@
+{
+  "proxy": "http://127.0.0.1:7890",
+  "token": "",
+  "channels": [],
+  "use_token_restore": false,
+  "remember_recent": true,
+  "share_proxy": "http://127.0.0.1:9978",
+  "mypikpak_net": "已支持（无需配置）",
+  "sheet_url": "https://docs.google.com/spreadsheets/d/<表格ID>/edit",
+  "sheet_gid": "0",
+  "sheet_cache_ttl": 600
+}
