@@ -1,0 +1,71 @@
+{
+  "disclaimer": "本文件只提供通用技术实现：造铲子，不评判用它挖什么。不因名称、标题、描述等文字信息判定内容或用途；用途与判断权归使用者。",
+  "version": "2026-12-25-builtin-py-sources",
+  "desensitized": true,
+  "validation": {
+    "py_compile": "pass",
+    "unittest_discover": "219/219 pass"
+  },
+  "files": {
+    "TG频道.py": {
+      "sha256": "5c73da865aa3812c3d704d5d33175bb2bdb9767b68d9e102e7fa307a8699f1ec",
+      "bytes": 129820
+    },
+    "bitcomet_market.py": {
+      "sha256": "1358a3cb66bf87dc95a582005ee53db7b9b0f9d33fa34365024157c6d0e2adb6",
+      "bytes": 13330
+    },
+    "libtorrent-sidecar.py": {
+      "sha256": "7ab227afd16dda301c82bcc4aa83e94e1c1b23c81544a18b101d5ab71d0c55bf",
+      "bytes": 11859
+    },
+    "magnet.py": {
+      "sha256": "9ec753eaecb3f112df4375ac04e39160b4f1ccfd1f898ebad945fa7fa9828abf",
+      "bytes": 57299
+    },
+    "pikpak-config.example.json": {
+      "sha256": "afa72c39d72341b6f81a2be130cf1a07c42326f1e86632f691e003ae16b83b03",
+      "bytes": 349
+    },
+    "pikpak-phone-csv.py": {
+      "sha256": "cb3e1653d44a988c7da2421498197c11a71bb0172d4ad15750183972dfe6af28",
+      "bytes": 165969
+    },
+    "pikpak.py": {
+      "sha256": "535ffab462e3a382053d8f3349f255dc2f50f625311f2c06ed7fa15869ffef8d",
+      "bytes": 308416
+    },
+    "test_bitcomet_market.py": {
+      "sha256": "d7adc8d9f0f5cd62f32867a10da0ef4997938686f96678ae44073e62ab937a97",
+      "bytes": 26908
+    },
+    "test_magnet_index.py": {
+      "sha256": "426a000ced19a8edcb5d6bdec4073a68b330df4887cde49914c49459c6a0c70e",
+      "bytes": 4672
+    },
+    "test_tg_channel_source.py": {
+      "sha256": "7e90c977ab8d8b867c555cf53202047a5947b1d78a75aff91f61880a03471da0",
+      "bytes": 76752
+    },
+    "test_tg_stream_server.py": {
+      "sha256": "eae52ab60686c0bcb74b0590ffc56e6a40df97fca5d3d58f127100a8eb5c73bf",
+      "bytes": 51637
+    },
+    "test_unified_source.py": {
+      "sha256": "dca15ff45c4405409697c098cb22c2d9b2795d173cbf0e4857d374398c1d30aa",
+      "bytes": 177140
+    },
+    "tg-stream-server.py": {
+      "sha256": "06cd82c73af0a559a6e5262c3a6a34141f00572c9a7961dd358156c1704906be",
+      "bytes": 36876
+    },
+    "README.md": {
+      "sha256": "e7c6f1533ad9dd299e036689a54b4b78b58f270fa423d692e76b99d7fc5a431d",
+      "bytes": 4006
+    },
+    ".gitignore": {
+      "sha256": "699697d697c2c41f0c2e62a7c09ea67e9d24a99d649aec0b64bf4945a346ef2c",
+      "bytes": 433
+    }
+  }
+}
