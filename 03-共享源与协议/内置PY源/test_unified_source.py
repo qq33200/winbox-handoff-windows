@@ -9,10 +9,12 @@
 #   · 沙箱隔离：绝不写源码目录 / 用户目录
 import ast
 import base64
+import datetime
 import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -2778,9 +2780,13 @@ class RefreshTokenTests(unittest.TestCase):
 
     @staticmethod
     def write_chrome_credentials(profile, refresh, access, client_id='YUMx5nI8ZU8Ap8pm',
-                                 expires_at='2026-12-25T10:00:00.000Z'):
+                                 expires_at=None):
         leveldb = os.path.join(profile, 'Local Storage', 'leveldb')
         os.makedirs(leveldb, exist_ok=True)
+        if expires_at is None:
+            expires_at = datetime.datetime.now(datetime.timezone.utc).replace(
+                microsecond=0) + datetime.timedelta(hours=2)
+            expires_at = expires_at.isoformat().replace('+00:00', 'Z')
         obj = {'access_token': access, 'refresh_token': refresh, 'expires_in': 7200,
                'expires_at': expires_at, 'token_type': 'Bearer',
                'sub': 'synthetic-user'}
@@ -2792,6 +2798,21 @@ class RefreshTokenTests(unittest.TestCase):
     def refresh_response(access, refresh, expires_in=7200):
         return {'access_token': access, 'refresh_token': refresh,
                 'expires_in': expires_in, 'sub': 'synthetic-user'}
+
+    @staticmethod
+    def read_store(sandbox):
+        import glob
+        paths = sorted(glob.glob(os.path.join(sandbox, 'pikpak-refresh*.json')))
+        assert len(paths) == 1, 'expected 1 refresh store, got %s' % paths
+        with open(paths[0], encoding='utf-8') as fh:
+            return json.load(fh)
+
+    @staticmethod
+    def write_store(sandbox, store, uid=''):
+        name = ('pikpak-refresh-%s.json' % re.sub(r'[^A-Za-z0-9_-]', '', uid)[:24]
+                if uid else 'pikpak-refresh.json')
+        with open(os.path.join(sandbox, name), 'w', encoding='utf-8') as fh:
+            json.dump(store, fh)
 
     def test_extracts_chrome_credentials_with_client_id(self):
         with load_as('pp_rt_extract', {}) as (m, sandbox):
@@ -2826,8 +2847,7 @@ class RefreshTokenTests(unittest.TestCase):
             self.assertIn('grant_type=refresh_token', body)
             self.assertIn('synthetic-refresh-old', body)
             self.assertIn('YUMx5nI8ZU8Ap8pm', body)
-            with open(os.path.join(sandbox, 'pikpak-refresh.json'), encoding='utf-8') as fh:
-                store = json.load(fh)
+            store = self.read_store(sandbox)
             self.assertEqual(store['refresh_token'], 'synthetic-refresh-new')
             self.assertEqual(store['access_token'], fresh)
 
@@ -2847,8 +2867,7 @@ class RefreshTokenTests(unittest.TestCase):
                 spider = make_spider(m, json.dumps({'chrome_profile': profile}))
             self.assertEqual(spider.token, 'Bearer ' + fresh)
             self.assertFalse(any('/v1/auth/token' in u for u in calls))
-            with open(os.path.join(sandbox, 'pikpak-refresh.json'), encoding='utf-8') as fh:
-                store = json.load(fh)
+            store = self.read_store(sandbox)
             self.assertEqual(store['refresh_token'], 'synthetic-refresh-1')
             self.assertEqual(store['access_token'], fresh)
 
@@ -2893,8 +2912,7 @@ class RefreshTokenTests(unittest.TestCase):
                     mock.patch.object(m.Spider, '_json_req', side_effect=json_req):
                 spider = make_spider(m, json.dumps({'chrome_profile': profile}))
             self.assertEqual(spider.token, 'Bearer ' + fresh)
-            with open(os.path.join(sandbox, 'pikpak-refresh.json'), encoding='utf-8') as fh:
-                store = json.load(fh)
+            store = self.read_store(sandbox)
             self.assertEqual(store.get('refresh_token'), '')
 
     def test_manual_refresh_token_in_ext(self):
@@ -2913,8 +2931,7 @@ class RefreshTokenTests(unittest.TestCase):
                 spider = make_spider(m, json.dumps({'refresh_token': 'synthetic-manual'}))
             self.assertEqual(spider.token, 'Bearer ' + fresh)
             self.assertIn('synthetic-manual', calls[0][1].decode('utf-8'))
-            with open(os.path.join(sandbox, 'pikpak-refresh.json'), encoding='utf-8') as fh:
-                store = json.load(fh)
+            store = self.read_store(sandbox)
             self.assertEqual(store['refresh_token'], 'synthetic-refresh-rotated')
 
     def test_401_recovers_via_long_lived_refresh_token(self):
@@ -2923,8 +2940,7 @@ class RefreshTokenTests(unittest.TestCase):
             fresh = self.make_jwt(int(time.time()) + 7200)
             store = {'client_id': 'YUMx5nI8ZU8Ap8pm', 'refresh_token': 'synthetic-refresh',
                      'access_token': '', 'expires_at': 0}
-            with open(os.path.join(sandbox, 'pikpak-refresh.json'), 'w', encoding='utf-8') as fh:
-                json.dump(store, fh)
+            self.write_store(sandbox, store, m.Spider._account_uid(revoked))
             calls = []
 
             def json_req(url, method, headers, data, timeout=None):
@@ -2955,6 +2971,65 @@ class RefreshTokenTests(unittest.TestCase):
                                       side_effect=AssertionError('should not refresh')):
                 spider = make_spider(m, json.dumps({'chrome_token_sync': '0'}))
             self.assertEqual(spider.token, '')
+
+
+class MultiAccountIsolationTests(unittest.TestCase):
+    """多账号并存：长效续期文件与 Chrome 借用均按账号 UID 隔离。"""
+
+    @staticmethod
+    def jwt_for(uid, exp):
+        payload = base64.urlsafe_b64encode(
+            json.dumps({'exp': exp, 'sub': uid}).encode('utf-8')).decode('ascii').rstrip('=')
+        return 'eyJhbGciOiJIUzI1NiJ9.' + payload + '.synth-signature'
+
+    def test_account_uid_and_isolated_store_paths(self):
+        with load_as('pp_multi_uid', {}) as (m, sandbox):
+            a = self.jwt_for('uidAAAA1111', int(time.time()) + 7200)
+            b = self.jwt_for('uidBBBB2222', int(time.time()) + 7200)
+            sa = make_spider(m, json.dumps({'token': a}))
+            sb = make_spider(m, json.dumps({'token': b}))
+            self.assertEqual(m.Spider._account_uid('Bearer ' + a), 'uidAAAA1111')
+            self.assertEqual(m.Spider._account_uid(''), '')
+            self.assertNotEqual(sa._refresh_store_path(), sb._refresh_store_path())
+            self.assertTrue(os.path.basename(sa._refresh_store_path()).startswith('pikpak-refresh-uidAAAA'))
+            self.assertTrue(os.path.basename(sb._refresh_store_path()).startswith('pikpak-refresh-uidBBBB'))
+
+    def test_two_accounts_keep_independent_refresh_stores(self):
+        with load_as('pp_multi_stores', {}) as (m, sandbox):
+            a = self.jwt_for('uidAAAA1111', int(time.time()) + 7200)
+            b = self.jwt_for('uidBBBB2222', int(time.time()) + 7200)
+            calls = []
+
+            def json_req(url, method, headers, data, timeout=None):
+                calls.append((url, headers.get('authorization')))
+                if '/v1/auth/token' in url:
+                    body = data.decode('utf-8')
+                    tok = b if 'refresh-B' in body else a
+                    return 200, {'access_token': tok, 'refresh_token': 'rotated', 'expires_in': 7200}, b'{}'
+                return 200, {'files': []}, b'{}'
+
+            with mock.patch.object(m.Spider, '_captcha', return_value='cap'), \
+                    mock.patch.object(m.Spider, '_json_req', side_effect=json_req):
+                sa = make_spider(m, json.dumps({'token': '', 'refresh_token': 'refresh-A'}))
+                sb = make_spider(m, json.dumps({'token': '', 'refresh_token': 'refresh-B'}))
+            self.assertEqual(sa.token, 'Bearer ' + a)
+            self.assertEqual(sb.token, 'Bearer ' + b)
+            self.assertNotEqual(sa._refresh_store_path(), sb._refresh_store_path())
+            self.assertTrue(os.path.isfile(sa._refresh_store_path()))
+            self.assertTrue(os.path.isfile(sb._refresh_store_path()))
+
+    def test_chrome_borrow_filters_by_account_uid(self):
+        with load_as('pp_multi_chrome', {}) as (m, sandbox):
+            a = self.jwt_for('uidAAAA1111', int(time.time()) + 7200)
+            b = self.jwt_for('uidBBBB2222', int(time.time()) + 7200)
+            profile = os.path.join(sandbox, 'chrome-profile')
+            leveldb = os.path.join(profile, 'Local Storage', 'leveldb')
+            os.makedirs(leveldb)
+            with open(os.path.join(leveldb, '000003.log'), 'wb') as fh:
+                fh.write(('mypikpak.com ' + a + ' ' + b).encode('utf-8'))
+            with mock.patch.object(m.Spider, '_drive_files', return_value={'files': []}):
+                sb = make_spider(m, json.dumps({'token': b, 'chrome_profile': profile}))
+            self.assertEqual(sb.token, 'Bearer ' + b)
 
 
 class MagnetInstantTests(unittest.TestCase):

@@ -4,7 +4,7 @@
   "desensitized": true,
   "validation": {
     "py_compile": "pass",
-    "unittest_discover": "219/219 pass"
+    "unittest_discover": "222/222 pass"
   },
   "files": {
     "TG频道.py": {
@@ -32,8 +32,8 @@
       "bytes": 165969
     },
     "pikpak.py": {
-      "sha256": "535ffab462e3a382053d8f3349f255dc2f50f625311f2c06ed7fa15869ffef8d",
-      "bytes": 308416
+      "sha256": "46d03d6322240481a3fa2565d9213514de65b0ef2d0f530d4be4cea599da80c0",
+      "bytes": 310913
     },
     "test_bitcomet_market.py": {
       "sha256": "d7adc8d9f0f5cd62f32867a10da0ef4997938686f96678ae44073e62ab937a97",
@@ -52,8 +52,8 @@
       "bytes": 51637
     },
     "test_unified_source.py": {
-      "sha256": "dca15ff45c4405409697c098cb22c2d9b2795d173cbf0e4857d374398c1d30aa",
-      "bytes": 177140
+      "sha256": "83c07252775d2a1713c22f1a86e4a00cbbce1ddedc4ed7ad91f7691d2de2ed9a",
+      "bytes": 181107
     },
     "tg-stream-server.py": {
       "sha256": "06cd82c73af0a559a6e5262c3a6a34141f00572c9a7961dd358156c1704906be",

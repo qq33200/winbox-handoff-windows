@@ -1598,9 +1598,30 @@ class Spider(object):
             return True
         return self._sync_via_chrome_access_token()
 
-    def _refresh_store_path(self):
+    @staticmethod
+    def _account_uid(token):
+        """从 JWT 中读取账号标识（user_id / sub）；无效返回空串。"""
+        try:
+            raw = str(token or '').strip()
+            if raw.lower().startswith('bearer '):
+                raw = raw.split(' ', 1)[1].strip()
+            seg = raw.split('.')[1]
+            payload = json.loads(base64.urlsafe_b64decode(seg + '=' * (-len(seg) % 4)))
+            return str(payload.get('user_id') or payload.get('sub') or '')
+        except Exception:
+            return ''
+
+    def _refresh_store_path(self, uid=''):
+        """长效续期凭据按账号隔离，避免多个 PikPak 源共用同一文件互相覆盖。"""
         base = os.path.dirname(self._state_path or '') or os.path.dirname(os.path.abspath(__file__))
-        return os.path.join(base, 'pikpak-refresh.json')
+        key = str(self.ext.get('refresh_account') or '').strip() or uid \
+            or self._account_uid(self.token or self.ext.get('refresh_token') or '')
+        if not key and self.ext.get('refresh_token'):
+            key = hashlib.sha256(str(self.ext.get('refresh_token')).encode('utf-8')).hexdigest()[:12]
+        safe = re.sub(r'[^A-Za-z0-9_-]', '', key)[:24]
+        if not safe:
+            return os.path.join(base, 'pikpak-refresh.json')
+        return os.path.join(base, 'pikpak-refresh-%s.json' % safe)
 
     @staticmethod
     def _read_refresh_store(path):
@@ -1662,8 +1683,14 @@ class Spider(object):
             return 0.0
 
     def _sync_via_refresh_token(self):
-        """独占持久化长效刷新令牌；跨进程加锁避免轮换竞争。"""
-        path = self._refresh_store_path()
+        """独占持久化长效刷新令牌；跨进程加锁、按账号隔离避免轮换竞争。"""
+        uid = self._account_uid(self.token)
+        path = self._refresh_store_path(uid)
+        legacy = os.path.join(os.path.dirname(path), 'pikpak-refresh.json')
+        if path != legacy and not os.path.isfile(path) and os.path.isfile(legacy):
+            old = self._read_refresh_store(legacy)
+            if uid and self._account_uid(old.get('access_token')) == uid:
+                self._write_refresh_store(path, old)
         profile = str(self.ext.get('chrome_profile') or '')
         try:
             with _locked_state_path(path, timeout=12.0):
@@ -1676,7 +1703,13 @@ class Spider(object):
                                  'refresh_token': manual, 'access_token': '', 'expires_at': 0}
                         changed = True
                     else:
-                        for cred in _chrome_pikpak_credentials(profile):
+                        creds = _chrome_pikpak_credentials(profile)
+                        if uid:
+                            matched = [c for c in creds
+                                       if self._account_uid(c.get('access_token')) == uid]
+                            if matched:
+                                creds = matched
+                        for cred in creds:
                             store = dict(cred)
                             changed = True
                             break
@@ -1724,6 +1757,14 @@ class Spider(object):
                     return False
                 if changed:
                     self._write_refresh_store(path, store)
+                # 首次无 token 时按 refresh_token 哈希建文件；拿到有效 JWT 后迁到账号 UID 文件
+                target = self._refresh_store_path(self._account_uid(candidate))
+                if target != path:
+                    self._write_refresh_store(target, store)
+                    try:
+                        os.unlink(path)
+                    except Exception:
+                        pass
                 print('[pikpak] 已使用长效刷新令牌自动同步（本次进程生效）')
                 return True
         except Exception:
@@ -1733,6 +1774,11 @@ class Spider(object):
         """只读借用 Chrome 会话中的未过期 access_token；仅本次进程生效，不写配置。"""
         profile = str(self.ext.get('chrome_profile') or '')
         candidates = _chrome_pikpak_jwts(profile)
+        uid = self._account_uid(self.token)
+        if uid:
+            matched = [tok for tok in candidates if self._account_uid(tok) == uid]
+            if matched:
+                candidates = matched
         if not candidates:
             return False
         previous = self.token
