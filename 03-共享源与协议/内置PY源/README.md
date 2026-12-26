@@ -90,7 +90,7 @@ python -m unittest discover -p "test_*.py"
 
   - `tg-mtproto-config.json`、`tg-channel-data/account-channels.json`
 
-- 自动续期开关：`ext.chrome_token_sync=0` 关闭；`ext.refresh_token` / `ext.client_id` 可手工接管。
+- 自动续期凭据按账号 UID 隔离为 `pikpak-refresh-<uid>.json`，多个 PikPak 源可同时登录不同账号而互不覆盖；Chrome 会话借用也按 UID 过滤。`ext.chrome_token_sync=0` 关闭自动同步；`ext.refresh_token` / `ext.client_id` 可手工接管。
 
 
 
